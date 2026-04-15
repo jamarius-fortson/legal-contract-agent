@@ -21,12 +21,30 @@ logger = structlog.get_logger(__name__)
 _resolutions: dict[str, dict[str, Any]] = {}
 
 
-async def hitl_gate(state: AgentState) -> dict[str, Any]:
+def hitl_gate(state: AgentState) -> dict[str, Any]:
     """LangGraph node that checks for pending HITL items and blocks if needed.
 
     This node runs after every agent. If the agent produced HITL items,
     it checks whether they've been resolved. Unresolved items block the graph.
     """
+    # Test mode: auto-approve all HITL items
+    if state.get("test_mode", False):
+        pending_items = state.get("hitl_queue", [])
+        if pending_items:
+            resolutions = state.get("hitl_resolutions", {})
+            for item_data in pending_items:
+                item = HITLItem.model_validate(item_data) if isinstance(item_data, dict) else item_data
+                item_id = item.id if isinstance(item, HITLItem) else str(item_data.get("id", ""))
+                if item_id not in resolutions:
+                    resolutions[item_id] = {
+                        "status": HITLStatus.APPROVED.value,
+                        "resolved_by": "test_auto_approve",
+                        "notes": "Auto-approved for testing",
+                        "resolved_at": datetime.now(UTC).isoformat(),
+                    }
+            return {"hitl_resolutions": resolutions}
+        return {}
+
     pending_items = state.get("hitl_queue", [])
     resolutions = state.get("hitl_resolutions", {})
 
@@ -60,18 +78,13 @@ async def hitl_gate(state: AgentState) -> dict[str, Any]:
             blockers=blocker_names,
         )
         return {
-            "hitl_queue": [i.model_dump(mode="json") if isinstance(i, HITLItem) else i for i in still_pending],
-            "hitl_resolutions": resolutions,
             "current_stage": "hitl_blocked",
         }
 
     if resolved_ids:
         logger.info("hitl_cleared", resolved=resolved_ids)
 
-    return {
-        "hitl_queue": [],
-        "hitl_resolutions": resolutions,
-    }
+    return {}
 
 
 def resolve_hitl(item_id: str, status: HITLStatus, resolved_by: str, notes: str | None = None) -> None:

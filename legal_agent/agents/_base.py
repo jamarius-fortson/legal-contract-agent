@@ -44,7 +44,7 @@ class BaseAgent(ABC):
             self._logger.warning("kill_switch_active", agent=self.name)
             return {"errors": [f"{self.name} skipped: kill switch active"]}
 
-        self._logger.info("agent_start", contract_id=state.get("contract", {}).get("id"))  # type: ignore[arg-type]
+        self._logger.info("agent_start", contract_id=state.get("contract", {}).get("id") if isinstance(state.get("contract"), dict) else getattr(state.get("contract"), "id", None))  # type: ignore[arg-type]
 
         try:
             result = await self.run(state)

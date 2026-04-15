@@ -130,3 +130,12 @@ playbooks/
 
 # Logs
 *.log
+
+# Frontend
+node_modules/
+dashboard/node_modules/
+dashboard/dist/
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
